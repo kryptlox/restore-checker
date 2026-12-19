@@ -109,13 +109,23 @@ docker build -t restore-check:17 .
 docker run --rm --network none -v "$PWD:/work" restore-check:17 app.dump
 ```
 
-Use a `POSTGRES_MAJOR` at least as new as the server your backup came from (see the Dockerfile).
+**The image's PostgreSQL version must be at least your database's.** An image restores backups from its own version or older; a `restore-check:17` image stops with `target_unavailable` on a backup from PostgreSQL 18. Build one image per version you need, giving the matching base image too. For PostgreSQL 18 (the default for new projects on some hosts, such as Neon):
+
+```bash
+docker build --build-arg POSTGRES_MAJOR=18 \
+  --build-arg POSTGRES_IMAGE=postgres:18-trixie@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 \
+  -t restore-check:18 .
+```
+
+For 19, use `POSTGRES_MAJOR=19` and `postgres:19-trixie@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6`. These digests were current in December 2026; the Dockerfile says how to read a newer one.
+
+From a clone you need no image of your own: `--target docker` (the default when Docker is running) starts a throwaway `postgres:<your backup's version>` container automatically. Your `pg_restore` must still be at least that version.
 
 On Windows, use WSL or Docker Desktop.
 
 ## Run it
 
-In the examples below, `kryptlox-restore-check` stands for however you installed it: `node build/src/cli.js` from a clone, or `docker run --rm --network none -v "$PWD:/work" restore-check:17` with the image you built.
+In the examples below, `kryptlox-restore-check` stands for however you installed it: `node build/src/cli.js` from a clone, or `docker run --rm --network none -v "$PWD:/work" restore-check:18` with the image you built for your database's version (at least that version: see [Install](#install)).
 
 ```bash
 kryptlox-restore-check app.dump                       # custom format

@@ -2,6 +2,8 @@
 
 This guide shows one way to make a `pg_dump` backup file of a Supabase database and check it with this tool. It is written by the tool's maintainers. Supabase has not reviewed or endorsed it. Supabase's own documentation is the authority on its connection settings.
 
+These sites change their menus. If a step doesn't match what you see, open an issue. Last checked against Supabase's documentation: December 2026.
+
 This tool checks a backup file **you** make. It does not test or download Supabase's own built-in backups.
 
 Read [Making a backup safely](../README.md#making-a-backup-safely) in the README first: it covers keeping the password and the file safe.
@@ -11,7 +13,7 @@ Read [Making a backup safely](../README.md#making-a-backup-safely) in the README
 1. Open your project in the Supabase dashboard.
 2. Select **Connect** at the top of the page.
 3. Choose the connection type:
-   - **Direct connection** (port `5432`, host `db.<project-ref>.supabase.co`) works if your computer has IPv6. Many home and office networks don't.
+   - **Direct connection** (port `5432`, host `db.<project-ref>.supabase.co`) works if your computer has IPv6, or IPv4 if your project has Supabase's IPv4 add-on. Many home and office networks have no IPv6.
    - **Session pooler** (port `5432`, host ending in `pooler.supabase.com`) works over IPv4. Use this if the direct connection doesn't connect.
    - **Do not use the transaction pooler** (port `6543`). `pg_dump` needs a session that stays the same for the whole run, and the transaction pooler doesn't give it one.
 4. Note the host, port, database name (usually `postgres`) and user name. With the session pooler, the user name looks like `postgres.<project-ref>`.
@@ -46,13 +48,15 @@ unset PGPASSWORD
 
 ## 3. Check the file
 
-With the container image you built (see [Install](../README.md#install)):
+**The image's PostgreSQL version must be at least your database's.** The dashboard shows your database's version in the project's settings. With the container image you built for that version (see [Install](../README.md#install)), for example PostgreSQL 18:
 
 ```bash
-docker run --rm --network none -v "$PWD:/work" restore-check:17 backup.dump
+docker run --rm --network none -v "$PWD:/work" restore-check:18 backup.dump
 ```
 
-Or from a clone: `node build/src/cli.js backup.dump`. See [Run it](../README.md#run-it) for more.
+An image for an older version stops with `target_unavailable` and restores nothing. To build the 18 image, see [Install](../README.md#install).
+
+Or from a clone: `node build/src/cli.js backup.dump`. With Docker running, it starts a throwaway `postgres:<your backup's version>` container by itself; your `pg_restore` must still be at least that version. See [Run it](../README.md#run-it) for more.
 
 ## Common results
 

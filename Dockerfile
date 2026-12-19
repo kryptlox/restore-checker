@@ -3,8 +3,10 @@
 # client binaries, so it needs no docker inside and no PostgreSQL on the machine.
 #
 #   docker build -t restore-check:17 .
-#   docker build --build-arg POSTGRES_MAJOR=16 \
-#     --build-arg POSTGRES_IMAGE=postgres:16-trixie -t restore-check:16 .
+#   docker build --build-arg POSTGRES_MAJOR=18 \
+#     --build-arg POSTGRES_IMAGE=postgres:18-trixie@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 \
+#     -t restore-check:18 .
+#   (19: postgres:19-trixie@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6)
 #
 # Then, with your backup in the current directory:
 #   docker run --rm --network none -v "$PWD:/work" restore-check:17 backup.dump
