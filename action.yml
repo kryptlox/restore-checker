@@ -31,6 +31,9 @@ inputs:
   previous-report:
     description: The previous run's .signed.json, to continue the chain.
     default: ""
+  install-postgres-client:
+    description: auto installs the newest PostgreSQL client from apt.postgresql.org when the runner's pg_restore is too old to read the backup (Ubuntu or Debian with passwordless sudo only); never leaves the runner as it is.
+    default: auto
 outputs:
   ok:
     description: true when the backup restored.
@@ -62,6 +65,53 @@ runs:
         env -i PATH="$PATH" HOME="${HOME:-/nonexistent}" npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
         env -i PATH="$PATH" HOME="${HOME:-/nonexistent}" node node_modules/typescript/bin/tsc -p tsconfig.json
         echo "dir=$dir" >> "$GITHUB_OUTPUT"
+    - name: Check that pg_restore can read the backup
+      if: runner.os == 'Linux' && inputs.install-postgres-client != 'never'
+      shell: bash
+      env:
+        RESTORE_CHECK_DUMP_FILE: ${{ inputs.backup }}
+        RESTORE_CHECK_INSTALL_CLIENT: ${{ inputs.install-postgres-client }}
+      # GitHub's ubuntu-24.04 image has pg_restore 16, which cannot read a backup made by pg_dump 17
+      # or later. A newer pg_restore reads every older backup, so the newest client is always right.
+      # Nothing is printed from the backup, and pg_restore only lists it here.
+      run: |
+        set -euo pipefail
+        tool=""
+        newest="$(ls -1 /usr/lib/postgresql 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -n 1 || true)"
+        if [[ -n "$newest" && -x "/usr/lib/postgresql/$newest/bin/pg_restore" ]]; then
+          tool="/usr/lib/postgresql/$newest/bin/pg_restore"
+        elif command -v pg_restore >/dev/null 2>&1; then
+          tool="$(command -v pg_restore)"
+        fi
+        if [[ -n "$tool" ]]; then
+          if err="$("$tool" --list "$RESTORE_CHECK_DUMP_FILE" 2>&1 >/dev/null)"; then
+            echo "The runner's pg_restore can read the backup."
+            exit 0
+          fi
+          if ! grep -q 'unsupported version' <<<"$err"; then
+            echo "pg_restore could not read the backup; the check reports why."
+            exit 0
+          fi
+          echo "The runner's $("$tool" --version) is older than the pg_dump that made the backup."
+        else
+          echo "The runner has no pg_restore."
+        fi
+        if [[ "$RESTORE_CHECK_INSTALL_CLIENT" != "auto" ]] || ! command -v apt-get >/dev/null 2>&1 || ! sudo -n true 2>/dev/null; then
+          echo "::warning::Not installing a PostgreSQL client here (needs apt-get and passwordless sudo). Install one at least as new as the backup's pg_dump before this step."
+          exit 0
+        fi
+        echo "Installing the newest PostgreSQL client from apt.postgresql.org."
+        if ! grep -rqs 'apt.postgresql.org' /etc/apt/sources.list /etc/apt/sources.list.d/; then
+          if [[ ! -x /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh ]]; then
+            sudo -n env DEBIAN_FRONTEND=noninteractive apt-get update -q
+            sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends postgresql-common
+          fi
+          # postgresql-common's own script, with the repository key it ships: no key is downloaded.
+          sudo -n env DEBIAN_FRONTEND=noninteractive /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+        else
+          sudo -n env DEBIAN_FRONTEND=noninteractive apt-get update -q
+        fi
+        sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends postgresql-client
     - name: Run the restore check
       id: check
       shell: bash

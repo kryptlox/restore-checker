@@ -87,10 +87,12 @@ Do this regularly, for example after every scheduled backup, and keep the report
 
 ## Install
 
-You need **Node.js 20 or later** and one of:
+You need **Node.js 20 or later**, **`pg_restore`** at least as new as the `pg_dump` that made your backup (the PostgreSQL client package, for example `postgresql-client-17` from apt.postgresql.org on Debian or Ubuntu), and one of:
 
 - **Docker** (the default when it is running): the throwaway server runs in a container with no network; or
-- **the PostgreSQL server package** installed locally (`initdb` and `postgres`, for example `postgresql-16` on Debian or Ubuntu), plus `pg_restore`.
+- **the PostgreSQL server package** installed locally (`initdb` and `postgres`, for example `postgresql-17` on Debian or Ubuntu).
+
+An older `pg_restore` cannot read a newer backup: the check then stops with `client_too_old` ([ERRORS.md](ERRORS.md)), which says nothing about the backup itself.
 
 This project is not published to any package registry yet. Clone this repository, then:
 
@@ -214,7 +216,7 @@ jobs:
           backup: backup.dump
 ```
 
-See [action.yml](action.yml) for the inputs and outputs. The action builds the tool from this repository's lockfile and runs it with `--github`; it sends nothing anywhere.
+See [action.yml](action.yml) for the inputs and outputs. The action builds the tool from this repository's lockfile and runs it with `--github`; it sends nothing anywhere. If the runner's `pg_restore` is too old to read your backup (GitHub's `ubuntu-24.04` image has version 16), it installs the newest PostgreSQL client from apt.postgresql.org first, using the repository key that Ubuntu's `postgresql-common` package ships. Set `install-postgres-client: never` to stop that.
 
 ## Questions, bugs and contributions
 

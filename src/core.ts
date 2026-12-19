@@ -287,11 +287,26 @@ async function copyBackup(input: string, work: string, maxBytes: number): Promis
   return { path: target, format, bytes: counter.bytes, sha256 }
 }
 
+/**
+ * pg_restore could not list the backup. An archive from a newer pg_dump than this pg_restore is
+ * client_too_old (the machine, exit 3), not dump_unreadable (a finding about the backup, exit 1).
+ */
+async function listFailure(pgRestore: string, stderr: string, message: string, timeoutMs: number): Promise<RestoreCheckFailure> {
+  if (!/unsupported version \([0-9.]+\) in file header/.test(stderr)) return new RestoreCheckFailure("dump_unreadable", message)
+  const version = await run(pgRestore, ["--version"], { timeoutMs: Math.min(timeoutMs, 10_000) }).catch(() => null)
+  const found = version && version.code === 0 ? /\(PostgreSQL\) (\d+(?:\.\d+)?)/.exec(version.stdout)?.[1] : undefined
+  const which = found ? `This machine's pg_restore is PostgreSQL ${found}, older` : "This machine's pg_restore is older"
+  return new RestoreCheckFailure(
+    "client_too_old",
+    `${which} than the pg_dump that made the backup, so it cannot read the file. The backup itself was not judged. Install a newer PostgreSQL client or set RESTORE_CHECK_PG_BINDIR.`,
+  )
+}
+
 /** The backup's header, from pg_restore --list: the major version it was dumped from. */
 async function backupHeader(pgRestore: string, backup: string, timeoutMs: number): Promise<{ major: number; dumpedFrom: string }> {
   const list = await run(pgRestore, ["--list", backup], { timeoutMs })
   if (interruptedBy) throw interruptFailure()
-  if (list.code !== 0) throw new RestoreCheckFailure("dump_unreadable", "pg_restore could not read the backup (it must be a pg_dump custom-format file, directory or tar).")
+  if (list.code !== 0) throw await listFailure(pgRestore, list.stderr, "pg_restore could not read the backup (it must be a pg_dump custom-format file, directory or tar).", timeoutMs)
   const version = /Dumped from database version: (\d+)(\.\d+)?/.exec(list.stdout)
   if (!version) throw new RestoreCheckFailure("dump_unreadable", "The backup does not say which PostgreSQL version it came from.")
   return { major: Number(version[1]), dumpedFrom: `${version[1]}${version[2] ?? ""}` }
@@ -760,7 +775,7 @@ async function creatableExtension(admin: pg.Client, name: string): Promise<boole
 async function prepareExtensions(server: ThrowawayServer, pgRestore: string, backup: string, work: string, deadline: () => number, notExercised: string[]): Promise<string> {
   const listed = await run(pgRestore, ["--list", backup], { timeoutMs: deadline() })
   if (interruptedBy) throw interruptFailure()
-  if (listed.code !== 0) throw new RestoreCheckFailure("dump_unreadable", "pg_restore could not read the backup's table of contents.")
+  if (listed.code !== 0) throw await listFailure(pgRestore, listed.stderr, "pg_restore could not read the backup's table of contents.", deadline())
   const lines = listed.stdout.split("\n")
   const extensionLines = lines.filter((line) => /^\d+; \d+ \d+ EXTENSION - /.test(line))
   const created = new Set<string>()

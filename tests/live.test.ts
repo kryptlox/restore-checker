@@ -9,7 +9,7 @@
  * Synthetic data only.
  */
 import assert from "node:assert/strict"
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { after, before, describe, test } from "node:test"
@@ -240,6 +240,29 @@ for (const target of targets) {
     })
   })
 }
+
+test("a backup from a newer pg_dump than this pg_restore fails as client_too_old (exit 3), not as a bad backup", async () => {
+  const dir = openDir(mkdtempSync(path.join(base, "old-client-")))
+  const dirs = runDirs(dir)
+  // A stand-in pg_restore that answers as an older client does for a newer archive.
+  const bin = path.join(dir, "bin")
+  mkdirSync(bin)
+  const fake = path.join(bin, "pg_restore")
+  writeFileSync(
+    fake,
+    '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "pg_restore (PostgreSQL) 16.6"; exit 0; fi\necho "pg_restore: error: unsupported version (1.16) in file header" >&2\nexit 1\n',
+    { mode: 0o755 },
+  )
+  const backup = path.join(dir, "new.dump")
+  writeFileSync(backup, Buffer.concat([Buffer.from("PGDMP"), Buffer.alloc(64, 1)]))
+  const run = await runCliProcess([backup, "--format", "json", "--report", path.join(dir, "r.json")], { cwd: dir, env: cliEnv(dirs, { RESTORE_CHECK_PG_BINDIR: bin }) })
+  assert.equal(run.code, 3, run.stderr)
+  const failure = JSON.parse(run.stdout).failure
+  assert.equal(failure.code, "client_too_old")
+  assert.match(failure.detail, /PostgreSQL 16\.6, older than the pg_dump/)
+  assert.deepEqual(leftovers(dirs), [])
+  assert.deepEqual(throwawayServers(), [])
+})
 
 test("a missing backup file fails as dump_unreadable without starting anything", async () => {
   const dir = openDir(mkdtempSync(path.join(base, "missing-")))

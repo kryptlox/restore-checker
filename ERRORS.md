@@ -79,6 +79,14 @@ Exit code `3` (environment).
 
 **Fix:** Omit --postgres-major to use the backup's own version, or set it to that version or later.
 
+### client_too_old
+
+Exit code `3` (environment).
+
+**Cause:** This machine's pg_restore is older than the pg_dump that made the backup, so it cannot read the file. That says nothing about the backup itself.
+
+**Fix:** Install the PostgreSQL client for the backup's major version or later (Debian and Ubuntu: the postgresql-client package from apt.postgresql.org; macOS: Homebrew), or point RESTORE_CHECK_PG_BINDIR at its bin directory. The GitHub Action installs a newer client by itself on Ubuntu runners.
+
 ### dump_unreadable
 
 Exit code `1` (restore failed).

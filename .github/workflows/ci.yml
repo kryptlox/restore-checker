@@ -70,6 +70,23 @@ jobs:
           docker exec src pg_dump -U postgres -Fc -f /var/run/postgresql/backup.dump postgres
           docker rm -f src
           sudo cp sock/backup.dump backup.dump && sudo chown "$(id -u)" backup.dump
+      # The runner's own pg_restore (16) cannot read a pg_dump 17 backup: with the install turned off,
+      # the check must say so (client_too_old, exit 3), not call the backup bad.
+      - id: probe
+        run: |
+          newest="$(ls -1 /usr/lib/postgresql | grep -E '^[0-9]+$' | sort -n | tail -n 1)"
+          if "/usr/lib/postgresql/$newest/bin/pg_restore" --list backup.dump >/dev/null 2>&1; then echo "old=false" >> "$GITHUB_OUTPUT"; else echo "old=true" >> "$GITHUB_OUTPUT"; fi
+      - id: old-client
+        if: steps.probe.outputs.old == 'true'
+        uses: ./
+        continue-on-error: true
+        with:
+          backup: backup.dump
+          install-postgres-client: never
+          report: old-client.json
+      - if: steps.probe.outputs.old == 'true'
+        run: test "${{ steps.old-client.outputs.error-code }}" = client_too_old
+      # By default the action installs a newer client first, and the backup restores.
       - id: check
         uses: ./
         with:

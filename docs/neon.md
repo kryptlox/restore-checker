@@ -1,6 +1,5 @@
 # Making a backup file from Neon
 
-
 This guide shows one way to make a `pg_dump` backup file of a Neon database and check it with this tool. It is written by the tool's maintainers. Neon has not reviewed or endorsed it. Neon's own documentation is the authority on its connection settings.
 
 This tool checks a backup file **you** make. It does not test Neon's own branches, history or restore features.

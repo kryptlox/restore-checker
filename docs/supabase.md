@@ -1,6 +1,5 @@
 # Making a backup file from Supabase
 
-
 This guide shows one way to make a `pg_dump` backup file of a Supabase database and check it with this tool. It is written by the tool's maintainers. Supabase has not reviewed or endorsed it. Supabase's own documentation is the authority on its connection settings.
 
 This tool checks a backup file **you** make. It does not test or download Supabase's own built-in backups.
