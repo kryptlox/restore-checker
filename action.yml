@@ -1,0 +1,94 @@
+name: Restore check
+description: Restores a PostgreSQL backup file you provide into a throwaway server and reports whether it restores. Sends nothing anywhere.
+inputs:
+  backup:
+    description: Path of the pg_dump backup (custom format file, directory or tar) in the workspace.
+    required: true
+  target:
+    description: auto, docker or local.
+    default: auto
+  postgres-major:
+    description: Major version of the throwaway server (default the backup's).
+    default: ""
+  postgres-image:
+    description: docker target only; default postgres:<major>.
+    default: ""
+  exclude-schemas:
+    description: Schemas to leave out of the counts.
+    default: ""
+  timeout-minutes:
+    description: Hard limit for the whole check.
+    default: "30"
+  report:
+    description: Where to write the JSON report.
+    default: kryptlox-restore-check.json
+  detailed-summary:
+    description: Show table names and counts in the job summary (a public repository's job summaries are public).
+    default: "false"
+  signing-key:
+    description: Optional Ed25519 private key (PEM, from keygen), passed from a secret. Signed reports are self-signed, not independently verified.
+    default: ""
+  previous-report:
+    description: The previous run's .signed.json, to continue the chain.
+    default: ""
+outputs:
+  ok:
+    description: true when the backup restored.
+    value: ${{ steps.check.outputs.ok }}
+  result:
+    description: passed or failed.
+    value: ${{ steps.check.outputs.result }}
+  error-code:
+    description: The failure code, see ERRORS.md.
+    value: ${{ steps.check.outputs.error-code }}
+  report-path:
+    description: The JSON report.
+    value: ${{ steps.check.outputs.report-path }}
+  signed-report-path:
+    description: The signed report, when signing-key is set.
+    value: ${{ steps.check.outputs.signed-report-path }}
+runs:
+  using: composite
+  steps:
+    - name: Build the restore check
+      id: build
+      shell: bash
+      # npm ci and tsc run with PATH and HOME only: no secret of the job reaches them.
+      run: |
+        set -euo pipefail
+        dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/restore-check-build.XXXXXX")"
+        cp -R "$GITHUB_ACTION_PATH/package.json" "$GITHUB_ACTION_PATH/package-lock.json" "$GITHUB_ACTION_PATH/tsconfig.json" "$GITHUB_ACTION_PATH/src" "$dir/"
+        cd "$dir"
+        env -i PATH="$PATH" HOME="${HOME:-/nonexistent}" npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
+        env -i PATH="$PATH" HOME="${HOME:-/nonexistent}" node node_modules/typescript/bin/tsc -p tsconfig.json
+        echo "dir=$dir" >> "$GITHUB_OUTPUT"
+    - name: Run the restore check
+      id: check
+      shell: bash
+      env:
+        RESTORE_CHECK_DUMP_FILE: ${{ inputs.backup }}
+        RESTORE_CHECK_TARGET: ${{ inputs.target }}
+        RESTORE_CHECK_POSTGRES_MAJOR: ${{ inputs.postgres-major }}
+        RESTORE_CHECK_POSTGRES_IMAGE: ${{ inputs.postgres-image }}
+        RESTORE_CHECK_EXCLUDE_SCHEMAS: ${{ inputs.exclude-schemas }}
+        RESTORE_CHECK_TIMEOUT_MINUTES: ${{ inputs.timeout-minutes }}
+        RESTORE_CHECK_REPORT: ${{ inputs.report }}
+        RESTORE_CHECK_DETAILED_SUMMARY: ${{ inputs.detailed-summary }}
+        RESTORE_CHECK_PREVIOUS_REPORT: ${{ inputs.previous-report }}
+        RESTORE_CHECK_SIGNING_KEY_INPUT: ${{ inputs.signing-key }}
+      run: |
+        set -euo pipefail
+        args=(--github)
+        if [[ -n "$RESTORE_CHECK_SIGNING_KEY_INPUT" ]]; then args+=(--signing-key-env RESTORE_CHECK_SIGNING_KEY_INPUT); else unset RESTORE_CHECK_SIGNING_KEY_INPUT; fi
+        node "${{ steps.build.outputs.dir }}/build/src/cli.js" "${args[@]}"
+    - name: Remove the build
+      if: always()
+      shell: bash
+      env:
+        BUILD_DIR: ${{ steps.build.outputs.dir }}
+      # Only the directory the build step made: never an empty or unexpected path.
+      run: |
+        case "$BUILD_DIR" in
+          "${RUNNER_TEMP:-/tmp}"/restore-check-build.?*) rm -rf -- "$BUILD_DIR" ;;
+          *) echo "No build directory to remove." ;;
+        esac

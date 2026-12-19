@@ -1,0 +1,25 @@
+Restore check: third-party software
+
+The restore check itself is licensed under the Apache License 2.0 (LICENSE, NOTICE).
+
+npm packages (installed by npm, and copied into a container image built from the
+Dockerfile): pg and its dependencies, under the MIT and ISC licences, each in
+node_modules with its own licence text; for the two that ship none (pg-types,
+pgpass), the text is in third-party/npm/.
+
+A container image built from the Dockerfile also contains software from other
+projects, each under its own licence:
+
+- Debian GNU/Linux packages from the base image, including packages licensed under
+  the GNU General Public License (GPL) version 2 or 3 and the GNU Lesser General
+  Public License (LGPL). The complete list, with exact versions, is written into
+  the image at /opt/restore-check/third-party/debian-packages.txt. Each package's
+  copyright and licence text is in /usr/share/doc/<package>/copyright.
+- PostgreSQL, under the PostgreSQL Licence (/usr/share/doc/postgresql-*/copyright).
+- Node.js, under the MIT licence with the bundled components listed in
+  /opt/restore-check/third-party/node/LICENSE.
+
+This project publishes no container image: you build it yourself. If you
+distribute an image you built, you take on the source-code obligations of the GPL
+and LGPL packages in it. Their sources are available from the Debian archive
+(snapshot.debian.org).

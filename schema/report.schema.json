@@ -1,0 +1,374 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Restore check report, version 1",
+  "description": "The JSON report the restore check writes with --report and prints with --format json. Every report is self-signed, not independently verified: whoever ran the check controls the machine. It tests a backup file you provide, not a hosting company's built-in backups. It holds names, counts and digests, never row values. Version 1 keeps its shape; new error codes can appear, so look up failure.code in ERRORS.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "verifier",
+    "label",
+    "scope",
+    "result",
+    "failure",
+    "context",
+    "startedAt",
+    "finishedAt",
+    "durationSeconds",
+    "backup",
+    "excludedSchemas",
+    "target",
+    "restore",
+    "tables",
+    "objects",
+    "extensions",
+    "placeholderRoles",
+    "warnings",
+    "notExercised"
+  ],
+  "properties": {
+    "format": {
+      "const": "kryptlox.restore-check.v1",
+      "description": "The report format and its version."
+    },
+    "verifier": {
+      "const": "self",
+      "description": "Who ran the check: you, on your own machine or CI. No third party ran or checked it."
+    },
+    "label": {
+      "const": "Self-signed, not independently verified.",
+      "description": "The fixed label shown wherever this report is displayed."
+    },
+    "scope": {
+      "const": "This tests backup files you provide, not a hosting company's built-in backups.",
+      "description": "What the check tests."
+    },
+    "result": {
+      "enum": [
+        "passed",
+        "failed"
+      ],
+      "description": "passed: the backup restored into a throwaway server and was counted. failed: failure says why."
+    },
+    "failure": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "detail"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "description": "A stable error code; ERRORS.md gives its cause, fix and exit code."
+            },
+            "detail": {
+              "type": "string",
+              "description": "One line about this failure. Never contains row values, passwords or URLs."
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "commit",
+        "runUrl"
+      ],
+      "description": "Where the run happened, from the CI's own variables; all null outside CI. Never a credential.",
+      "properties": {
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "commit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runUrl": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finishedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "durationSeconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "backup": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "format",
+            "bytes",
+            "sha256",
+            "dumpedFrom"
+          ],
+          "description": "The backup as copied before the restore; null if it could not be read.",
+          "properties": {
+            "format": {
+              "enum": [
+                "custom",
+                "directory",
+                "tar"
+              ]
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "SHA-256 of the file; for a directory backup, of its sorted 'name sha256' lines."
+            },
+            "dumpedFrom": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "The PostgreSQL version the backup came from."
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "excludedSchemas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "image",
+        "serverVersion"
+      ],
+      "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "docker",
+                "local"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "image": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "serverVersion": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "restore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "durationSeconds"
+      ],
+      "properties": {
+        "durationSeconds": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "tables": {
+      "type": "array",
+      "description": "Every restored table outside the excluded schemas, with its row count.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "name",
+          "rows"
+        ],
+        "properties": {
+          "schema": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "objects": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema",
+            "column",
+            "index",
+            "constraint",
+            "sequence",
+            "view",
+            "materialized_view",
+            "function",
+            "policy",
+            "trigger",
+            "rls_enabled"
+          ],
+          "properties": {
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "column": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "constraint": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sequence": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "view": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "materialized_view": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "function": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "policy": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "trigger": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rls_enabled": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "description": "How many objects of each kind were restored."
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "extensions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "placeholderRoles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Roles the backup's policies name that a fresh server lacks, created on the throwaway server only as NOLOGIN roles with no privileges."
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "notExercised": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "What this run did not check. Never empty."
+    }
+  }
+}

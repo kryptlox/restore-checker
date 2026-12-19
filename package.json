@@ -1,0 +1,27 @@
+{
+  "name": "kryptlox-restore-check",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Test your own PostgreSQL backup files: restore a pg_dump file into a throwaway local database, check it, and write a self-signed report. No account, no network calls, nothing sent anywhere.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "bin": {
+    "kryptlox-restore-check": "build/src/cli.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test --test-concurrency=1 build/tests/*.test.js",
+    "errors-doc": "tsc -p tsconfig.json && node build/tests/support/write-errors-doc.js"
+  },
+  "dependencies": {
+    "pg": "8.16.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.3",
+    "@types/pg": "8.15.6",
+    "typescript": "6.0.3"
+  }
+}

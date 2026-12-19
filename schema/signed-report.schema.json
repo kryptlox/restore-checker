@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Restore check signed report, version 1",
+  "description": "The signed report written with --signing-key-env (.signed.json, also embedded in the HTML page). Self-signed, not independently verified: the key belongs to whoever ran the check. A file that matches this schema is not verified: run kryptlox-restore-check verify-report, which checks the digest, the signatures and the chain. The digest is SHA-256 over the canonical JSON (keys sorted at every level, no whitespace) of format, report, run and chain; the Ed25519 signature is over the UTF-8 text 'kryptlox.restore-check.report-signature.v1\\n' followed by that canonical JSON. No other top-level field is allowed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "report",
+    "run",
+    "chain",
+    "digest",
+    "signer",
+    "signature",
+    "statement"
+  ],
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "signer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "publicKeyPem",
+        "fingerprint"
+      ],
+      "properties": {
+        "kind": {
+          "const": "self"
+        },
+        "publicKeyPem": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    }
+  },
+  "properties": {
+    "format": {
+      "const": "kryptlox.restore-check.signed.v1"
+    },
+    "report": {
+      "type": "object",
+      "description": "The JSON report itself, exactly as --report writes it (report.schema.json).",
+      "required": [
+        "format",
+        "verifier",
+        "label"
+      ],
+      "properties": {
+        "format": {
+          "const": "kryptlox.restore-check.v1"
+        },
+        "verifier": {
+          "const": "self"
+        },
+        "label": {
+          "const": "Self-signed, not independently verified."
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tool",
+        "toolVersion",
+        "toolDigest",
+        "ci"
+      ],
+      "description": "The run, from the CI's own variables. A field left out with --omit-run-fields is absent.",
+      "properties": {
+        "tool": {
+          "const": "kryptlox-restore-check"
+        },
+        "toolVersion": {
+          "type": "string"
+        },
+        "toolDigest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ci": {
+          "anyOf": [
+            {
+              "enum": [
+                "github-actions",
+                "gitlab-ci",
+                "buildkite",
+                "circleci",
+                "jenkins"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workflow": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "commit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "chain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sequence",
+        "previousDigest",
+        "chainStart",
+        "rotatedFrom"
+      ],
+      "properties": {
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "previousDigest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "chainStart": {
+          "type": "boolean"
+        },
+        "rotatedFrom": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "signer": {
+      "$ref": "#/$defs/signer"
+    },
+    "signature": {
+      "type": "string",
+      "description": "Base64 Ed25519 signature."
+    },
+    "cosigner": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/signer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cosignature": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "statement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claims",
+        "doesNotClaim"
+      ],
+      "description": "Fixed text; the verifier requires it unchanged.",
+      "properties": {
+        "claims": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "doesNotClaim": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+Restore check (kryptlox-restore-check)
+Copyright 2026 Kryptlox LLC
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It depends on the npm package pg and its dependencies (MIT and ISC licences; each
+package keeps its licence text, or it is supplied in third-party/npm/). A container
+image built from the Dockerfile also contains other third-party software; see
+THIRD-PARTY-NOTICES.

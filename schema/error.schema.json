@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Restore check error, version 1",
+  "description": "Printed on stdout instead of a report, with --format json, when the check could not start: a usage error (including a refused connection string), a refused signing step, or an unexpected error.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "ok",
+    "exitCode",
+    "code",
+    "message",
+    "cause",
+    "fix",
+    "docs"
+  ],
+  "properties": {
+    "format": {
+      "const": "kryptlox.restore-check.error.v1"
+    },
+    "ok": {
+      "const": false
+    },
+    "exitCode": {
+      "enum": [
+        3,
+        4,
+        5
+      ]
+    },
+    "code": {
+      "enum": [
+        "usage",
+        "signing_refused",
+        "internal"
+      ]
+    },
+    "message": {
+      "type": "string"
+    },
+    "cause": {
+      "type": "string"
+    },
+    "fix": {
+      "type": "string"
+    },
+    "docs": {
+      "type": "string"
+    }
+  }
+}

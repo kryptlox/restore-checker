@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Install the PostgreSQL server for the local target
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-16
+      - name: Pull the docker target's image
+        run: docker pull postgres:17
+      - run: npm ci --ignore-scripts
+      - name: Test (both targets required)
+        env:
+          RESTORE_CHECK_TEST_TARGETS: docker,local
+          RESTORE_CHECK_PG_BINDIR: /usr/lib/postgresql/16/bin
+        run: npm test
+      - run: npm audit --omit=dev
+
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Build the image
+        run: docker build -t restore-check:ci .
+      - name: The image restores a backup and refuses a connection string
+        run: |
+          set -euo pipefail
+          mkdir -p work && chmod 777 work
+          docker run -d --name src --network none -v "$PWD/work:/var/run/postgresql" -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17 -c listen_addresses=
+          for i in $(seq 1 60); do docker exec src pg_isready -q && break; sleep 1; done
+          sleep 2
+          docker exec src psql -U postgres -c "create table t (id int); insert into t select generate_series(1, 10);"
+          docker exec src pg_dump -U postgres -Fc -f /var/run/postgresql/backup.dump postgres
+          docker rm -f src
+          docker run --rm --network none -v "$PWD/work:/work" restore-check:ci backup.dump
+          if docker run --rm --network none restore-check:ci "postgres://u:p@h/db"; then echo "a connection string was accepted" >&2; exit 1; fi
+
+  action:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Make a synthetic backup
+        run: |
+          set -euo pipefail
+          mkdir -p sock && chmod 777 sock
+          docker run -d --name src --network none -v "$PWD/sock:/var/run/postgresql" -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17 -c listen_addresses=
+          for i in $(seq 1 60); do docker exec src pg_isready -q && break; sleep 1; done
+          sleep 2
+          docker exec src psql -U postgres -c "create table t (id int); insert into t select generate_series(1, 10);"
+          docker exec src pg_dump -U postgres -Fc -f /var/run/postgresql/backup.dump postgres
+          docker rm -f src
+          sudo cp sock/backup.dump backup.dump && sudo chown "$(id -u)" backup.dump
+      - id: check
+        uses: ./
+        with:
+          backup: backup.dump
+      - run: test "${{ steps.check.outputs.result }}" = passed
