@@ -60,7 +60,7 @@ export const ERRORS = {
   client_too_old: {
     exit: "environment",
     cause: "This machine's pg_restore is older than the pg_dump that made the backup, so it cannot read the file. That says nothing about the backup itself.",
-    fix: "Install the PostgreSQL client for the backup's major version or later (Debian and Ubuntu: the postgresql-client package from apt.postgresql.org; macOS: Homebrew), or point RESTORE_CHECK_PG_BINDIR at its bin directory. The GitHub Action installs a newer client by itself on Ubuntu runners.",
+    fix: "Install the PostgreSQL client for the backup's major version or later (Debian and Ubuntu: the postgresql-client package from apt.postgresql.org; macOS: Homebrew), or point RESTORE_CHECK_PG_BINDIR at its bin directory. The GitHub Action installs a newer client by itself on GitHub-hosted Ubuntu runners.",
   },
   // The restore itself: these are findings about your backup file.
   dump_unreadable: {

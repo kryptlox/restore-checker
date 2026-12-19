@@ -216,7 +216,7 @@ jobs:
           backup: backup.dump
 ```
 
-See [action.yml](action.yml) for the inputs and outputs. The action builds the tool from this repository's lockfile and runs it with `--github`; it sends nothing anywhere. If the runner's `pg_restore` is too old to read your backup (GitHub's `ubuntu-24.04` image has version 16), it installs the newest PostgreSQL client from apt.postgresql.org first, using the repository key that Ubuntu's `postgresql-common` package ships. Set `install-postgres-client: never` to stop that.
+See [action.yml](action.yml) for the inputs and outputs. The action builds the tool from this repository's lockfile and runs it with `--github`; it sends nothing anywhere. If the runner's `pg_restore` is too old to read your backup (GitHub's `ubuntu-24.04` image has version 16), on a **GitHub-hosted** runner it installs the newest PostgreSQL client from apt.postgresql.org first, with `sudo`, using the repository key that Ubuntu's `postgresql-common` package ships. On a runner you host yourself it only warns, because the install would permanently change that machine: install a new enough client yourself, or set `install-postgres-client: always`. Set `install-postgres-client: never` to stop it everywhere.
 
 ## Questions, bugs and contributions
 

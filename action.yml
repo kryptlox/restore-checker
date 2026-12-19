@@ -32,7 +32,7 @@ inputs:
     description: The previous run's .signed.json, to continue the chain.
     default: ""
   install-postgres-client:
-    description: auto installs the newest PostgreSQL client from apt.postgresql.org when the runner's pg_restore is too old to read the backup (Ubuntu or Debian with passwordless sudo only); never leaves the runner as it is.
+    description: "When the runner's pg_restore is too old to read the backup: auto installs the newest PostgreSQL client from apt.postgresql.org on GitHub-hosted runners only (it adds that apt source and a package, with sudo) and only warns on other runners; always installs on any Ubuntu or Debian runner with passwordless sudo, which permanently changes a runner you host yourself; never leaves the runner as it is."
     default: auto
 outputs:
   ok:
@@ -71,6 +71,7 @@ runs:
       env:
         RESTORE_CHECK_DUMP_FILE: ${{ inputs.backup }}
         RESTORE_CHECK_INSTALL_CLIENT: ${{ inputs.install-postgres-client }}
+        RESTORE_CHECK_RUNNER_ENVIRONMENT: ${{ runner.environment }}
       # GitHub's ubuntu-24.04 image has pg_restore 16, which cannot read a backup made by pg_dump 17
       # or later. A newer pg_restore reads every older backup, so the newest client is always right.
       # Nothing is printed from the backup, and pg_restore only lists it here.
@@ -84,7 +85,7 @@ runs:
           tool="$(command -v pg_restore)"
         fi
         if [[ -n "$tool" ]]; then
-          if err="$("$tool" --list "$RESTORE_CHECK_DUMP_FILE" 2>&1 >/dev/null)"; then
+          if err="$(env -i PATH="$PATH" "$tool" --list -- "$RESTORE_CHECK_DUMP_FILE" 2>&1 >/dev/null)"; then
             echo "The runner's pg_restore can read the backup."
             exit 0
           fi
@@ -92,11 +93,25 @@ runs:
             echo "pg_restore could not read the backup; the check reports why."
             exit 0
           fi
-          echo "The runner's $("$tool" --version) is older than the pg_dump that made the backup."
+          echo "The runner's $(env -i PATH="$PATH" "$tool" --version) is older than the pg_dump that made the backup."
         else
           echo "The runner has no pg_restore."
         fi
-        if [[ "$RESTORE_CHECK_INSTALL_CLIENT" != "auto" ]] || ! command -v apt-get >/dev/null 2>&1 || ! sudo -n true 2>/dev/null; then
+        case "$RESTORE_CHECK_INSTALL_CLIENT" in
+          always) ;;
+          auto)
+            # A runner you host yourself keeps what is installed on it: auto never changes one.
+            if [[ "$RESTORE_CHECK_RUNNER_ENVIRONMENT" != "github-hosted" ]]; then
+              echo "::warning::Not installing a PostgreSQL client on a runner that is not GitHub-hosted. Install one at least as new as the backup's pg_dump before this step, or set install-postgres-client: always."
+              exit 0
+            fi
+            ;;
+          *)
+            echo "::warning::install-postgres-client must be auto, always or never; not installing a PostgreSQL client."
+            exit 0
+            ;;
+        esac
+        if ! command -v apt-get >/dev/null 2>&1 || ! sudo -n true 2>/dev/null; then
           echo "::warning::Not installing a PostgreSQL client here (needs apt-get and passwordless sudo). Install one at least as new as the backup's pg_dump before this step."
           exit 0
         fi

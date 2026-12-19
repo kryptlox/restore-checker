@@ -18,7 +18,7 @@ This project has one maintainer and no security team.
 
 ## What the tool is designed to do
 
-- It never connects to your database and sends nothing anywhere. Its only network use is Docker downloading the `postgres` image for the `docker` target. The GitHub Action also downloads the tool's npm dependencies when it builds the tool, and, only when the runner's `pg_restore` is too old to read the backup, the PostgreSQL client from apt.postgresql.org (turn this off with `install-postgres-client: never`).
+- It never connects to your database and sends nothing anywhere. Its only network use is Docker downloading the `postgres` image for the `docker` target. The GitHub Action also downloads the tool's npm dependencies when it builds the tool. When the runner's `pg_restore` is too old to read the backup, it also installs the PostgreSQL client: it uses `sudo`, adds apt.postgresql.org to the runner's apt sources, and installs the `postgresql-client` package. apt checks that package against the repository key shipped in the distribution's `postgresql-common` package; no key is downloaded. This runs only on GitHub-hosted runners unless `install-postgres-client` is set to `always`, and `install-postgres-client: never` turns it off.
 - The throwaway server listens on a Unix socket in a private directory only, never on a TCP port. With Docker, its container has no network.
 - The backup is restored by a PostgreSQL role that is not a superuser, so code in a backup cannot run programs or read files on the host.
 - No password, connection string or row value is written to its output or reports.
