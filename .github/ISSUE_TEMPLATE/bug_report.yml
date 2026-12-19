@@ -1,0 +1,38 @@
+name: Bug report
+description: The tool did something wrong or unexpected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Never attach a backup file, a report from a real database, a password or a connection string. Remove table names or other details you don't want to share.
+        For a security problem, don't open an issue: follow [SECURITY.md](https://github.com/kryptlox/restore-checker/blob/main/SECURITY.md).
+        Replies may take up to a week.
+  - type: input
+    id: version
+    attributes:
+      label: Tool version
+      description: Output of `kryptlox-restore-check --version`.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system, Node.js version and PostgreSQL client version
+      description: For example "Ubuntu 24.04, Node 22, pg_restore 17.2".
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: Target
+      options: [local, docker, auto, GitHub Action]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      description: Include the error code and message the tool printed. Remove anything private first.
+    validations:
+      required: true

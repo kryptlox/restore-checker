@@ -1,0 +1,1 @@
+**This project does not accept outside code contributions (pull requests) before 30 June 2027.** Pull requests from outside the maintainers will be closed without review. Please open an issue instead; see [CONTRIBUTING.md](https://github.com/kryptlox/restore-checker/blob/main/CONTRIBUTING.md).
